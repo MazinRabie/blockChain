@@ -1,0 +1,6 @@
+@EContract_blockChain_demo_HostAddress = http://localhost:5218
+
+GET {{EContract_blockChain_demo_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
