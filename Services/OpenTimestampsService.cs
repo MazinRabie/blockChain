@@ -15,6 +15,13 @@ public class OpenTimestampsService
         _logger = logger;
     }
 
+    public class OtsDetails
+    {
+        public string MerkleRoot { get; set; } = string.Empty;
+        public string TransactionId { get; set; } = string.Empty;
+        public int BlockHeight { get; set; }
+    }
+
     private string[] GetCalendarServers()
     {
         return _configuration.GetSection("OpenTimestamps:CalendarServers").Get<string[]>() 
@@ -167,6 +174,113 @@ public class OpenTimestampsService
         }
 
         throw new Exception("All OpenTimestamps calendar servers failed to process the request.");
+    }
+
+    public OtsDetails ExtractOtsDetails(byte[] otsFile)
+    {
+        if (otsFile.Length < 65) throw new Exception("Invalid OTS file format.");
+
+        var details = new OtsDetails();
+        var currentState = new byte[32];
+        Buffer.BlockCopy(otsFile, 33, currentState, 0, 32);
+
+        int ptr = 65;
+        // Search for Bitcoin attestation and transaction patterns
+        while (ptr < otsFile.Length)
+        {
+            byte op = otsFile[ptr++];
+
+            if (op == 0x08) // SHA256
+            {
+                using var sha256 = System.Security.Cryptography.SHA256.Create();
+                var hash1 = sha256.ComputeHash(currentState);
+
+                // Detect Double SHA256 (common for TXID)
+                if (ptr < otsFile.Length && otsFile[ptr] == 0x08)
+                {
+                    ptr++;
+                    var hash2 = sha256.ComputeHash(hash1);
+                    var txid = Convert.ToHexString(hash2.Reverse().ToArray()).ToLowerInvariant();
+                    
+                    // If we haven't found a TXID yet, or this looks like a valid Bitcoin TX hash
+                    // (Bitcoin TXIDs in OTS are usually the result of double-hashing a constructed transaction)
+                    if (string.IsNullOrEmpty(details.TransactionId))
+                    {
+                        details.TransactionId = txid;
+                        // The Merkle Root (Commitment) is typically found INSIDE the transaction bytes
+                        // just before the double-hash. Let's look for OP_RETURN sequence (6a 20) in currentState.
+                        int opReturnIdx = -1;
+                        for (int i = 0; i < currentState.Length - 1; i++)
+                        {
+                            if (currentState[i] == 0x6a && currentState[i+1] == 0x20)
+                            {
+                                opReturnIdx = i;
+                                break;
+                            }
+                        }
+
+                        if (opReturnIdx != -1 && opReturnIdx + 34 <= currentState.Length)
+                        {
+                            var mrBytes = new byte[32];
+                            Buffer.BlockCopy(currentState, opReturnIdx + 2, mrBytes, 0, 32);
+                            details.MerkleRoot = Convert.ToHexString(mrBytes).ToLowerInvariant();
+                        }
+                    }
+                }
+                currentState = hash1;
+            }
+            else if (op == 0xf0 || op == 0xf1) // Append or Prepend
+            {
+                int len = (int)ReadVarInt(otsFile, ref ptr);
+                var newState = new byte[currentState.Length + len];
+                if (op == 0xf0)
+                {
+                    Buffer.BlockCopy(currentState, 0, newState, 0, currentState.Length);
+                    Buffer.BlockCopy(otsFile, ptr, newState, currentState.Length, len);
+                }
+                else
+                {
+                    Buffer.BlockCopy(otsFile, ptr, newState, 0, len);
+                    Buffer.BlockCopy(currentState, 0, newState, len, currentState.Length);
+                }
+                ptr += len;
+                currentState = newState;
+            }
+            else if (op == 0x05) // Bitcoin Block Attestation
+            {
+                details.BlockHeight = (int)ReadVarInt(otsFile, ref ptr);
+            }
+            else if (op == 0x00) // Calendar Attestation
+            {
+                // If we found a commitment to a calendar but no MR yet, use it
+                if (string.IsNullOrEmpty(details.MerkleRoot))
+                {
+                    details.MerkleRoot = Convert.ToHexString(currentState.Length == 32 ? currentState : System.Security.Cryptography.SHA256.HashData(currentState)).ToLowerInvariant();
+                }
+                int uidLen = (int)ReadVarInt(otsFile, ref ptr);
+                ptr += uidLen;
+            }
+            else if (op == 0xff) // Operation Extension
+            {
+                continue;
+            }
+        }
+
+        return details;
+    }
+
+    private long ReadVarInt(byte[] bytes, ref int ptr)
+    {
+        long result = 0;
+        int shift = 0;
+        while (true)
+        {
+            byte b = bytes[ptr++];
+            result |= (long)(b & 0x7F) << shift;
+            if ((b & 0x80) == 0) break;
+            shift += 7;
+        }
+        return result;
     }
 
     public async Task<byte[]?> UpgradeOtsAsync(byte[] pendingOtsBytes)

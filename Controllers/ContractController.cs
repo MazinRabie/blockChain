@@ -133,4 +133,25 @@ public class ContractController : ControllerBase
 
         return File(record.OtsFileBytes, "application/octet-stream", $"{record.FileName}.ots");
     }
+
+    /// <summary>
+    /// Extracts Transaction ID and Merkle Root from a provided `.ots` file.
+    /// </summary>
+    [HttpPost("extract-ots-details")]
+    public async Task<IActionResult> ExtractOtsDetails(IFormFile otsFile, [FromServices] OpenTimestampsService otsService)
+    {
+        if (otsFile == null || otsFile.Length == 0) return BadRequest(new ProblemDetails { Title = "No OTS file uploaded.", Status = 400 });
+
+        try
+        {
+            using var ms = new MemoryStream();
+            await otsFile.CopyToAsync(ms);
+            var details = otsService.ExtractOtsDetails(ms.ToArray());
+            return Ok(details);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new ProblemDetails { Title = "Failed to parse OTS file", Detail = ex.Message, Status = 400 });
+        }
+    }
 }
