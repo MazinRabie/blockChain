@@ -39,6 +39,9 @@ namespace EContract_blockChain_demo.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("MerkleRoot")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<byte[]>("OtsFileBytes")
                         .HasColumnType("varbinary(max)");
 
@@ -48,6 +51,9 @@ namespace EContract_blockChain_demo.Migrations
 
                     b.Property<DateTime>("SubmittedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("TransactionId")
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("ContractId");
 

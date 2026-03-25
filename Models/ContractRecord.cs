@@ -10,6 +10,8 @@ public class ContractRecord
     
     // OpenTimestamps specific fields
     public byte[]? OtsFileBytes { get; set; }
+    public string? TransactionId { get; set; }
+    public string? MerkleRoot { get; set; }
     
     public required string Status { get; set; } // "pending" or "anchored"
 }

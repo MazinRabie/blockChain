@@ -39,10 +39,22 @@ public class OtsUpgradeBackgroundService : BackgroundService
                             record.OtsFileBytes = updatedOtsBytes;
                             record.Status = "anchored";
                             record.AnchoredAt = DateTime.UtcNow;
+
+                            // Extract and persist OTS details (TXID and Merkle Root)
+                            try
+                            {
+                                var details = otsService.ExtractOtsDetails(updatedOtsBytes);
+                                record.TransactionId = details.TransactionId;
+                                record.MerkleRoot = details.MerkleRoot;
+                            }
+                            catch (Exception ex)
+                            {
+                                _logger.LogWarning(ex, "Failed to extract OTS details for Contract {ContractId} after upgrade.", record.ContractId);
+                            }
                             
                             await repository.UpdateAsync(record);
                             
-                            _logger.LogInformation("Successfully upgraded OTS proof for Contract {ContractId}", record.ContractId);
+                            _logger.LogInformation("Successfully upgraded OTS proof for Contract {ContractId}. TXID: {Txid}", record.ContractId, record.TransactionId);
                         }
                     }
                     catch (Exception innerEx)

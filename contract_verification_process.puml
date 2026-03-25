@@ -1,0 +1,38 @@
+@startuml Digital_Contract_Blockchain_Security
+autonumber
+skinparam Style strictuml
+skinparam SequenceMessageAlignment center
+
+actor "Contract Creator" as Creator
+participant "E-Contract Management System" as System
+participant "OpenTimestamps Network" as OTS
+database "Bitcoin Blockchain" as BTC
+actor "Independent Verifier" as Verifier
+
+title Digital Contract Lifecycle: Storage & Verification via Blockchain
+
+== Phase 1: Notarization (Anchoring) ==
+Creator -> System: Upload Digital Contract (PDF/Doc)
+System -> System: Generate SHA256 Hash\n(Digital Fingerprint)
+System -> OTS: Submit Hash for Timestamping
+OTS -> BTC: Embed Merkle Root in Block
+BTC --> OTS: Confirmation (Block Hash/Height)
+OTS --> System: Generate .ots Proof File
+System -> Creator: Return Contract + Blockchain Proof
+
+== Phase 2: Long-term Storage ==
+note over System: The original contract is kept locally\nor in secure storage. Only the \nfingerprint exists on the blockchain.
+
+== Phase 3: Independent Verification ==
+Verifier -> System: Provide Contract + .ots Proof
+System -> System: Re-calculate Contract Hash
+System -> System: Parse .ots Proof Chain
+System -> BTC: Verify Merkle Root exists in\nproclaimed Bitcoin Block
+
+alt Verification Success
+    System --> Verifier: ✅ SUCCESS: Contract is authentic\nand existed since [Timestamp]
+else Verification Failure
+    System --> Verifier: ❌ FAILURE: Contract has been altered\nor proof is invalid
+end
+
+@enduml
