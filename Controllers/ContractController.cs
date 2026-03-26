@@ -111,6 +111,33 @@ public class ContractController : ControllerBase
     }
 
     /// <summary>
+    /// Extracts Bitcoin proof details such as transaction IDs and merkle roots from an anchored `.ots` file.
+    /// </summary>
+    [HttpPost("extract-proof-data")]
+    public async Task<IActionResult> ExtractProofData(IFormFile anchoredOtsFile, IFormFile? originalFile = null)
+    {
+        if (anchoredOtsFile == null || anchoredOtsFile.Length == 0)
+        {
+            return BadRequest(new ProblemDetails { Title = "No anchored .ots file uploaded.", Status = 400 });
+        }
+
+        try
+        {
+            var result = await _contractService.ExtractProofDataAsync(anchoredOtsFile, originalFile);
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Title = "Could not extract proof data from the supplied .ots file.",
+                Detail = ex.Message,
+                Status = 400
+            });
+        }
+    }
+
+    /// <summary>
     /// Gets a specific contract record by ID.
     /// </summary>
     [HttpGet("{contractId}")]

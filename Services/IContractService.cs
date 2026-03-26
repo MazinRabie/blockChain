@@ -9,4 +9,5 @@ public interface IContractService
     Task<ContractRecord> SubmitContractAsync(IFormFile file);
     Task<(bool match, string message, ContractRecord? record)> VerifyContractAsync(IFormFile file, Guid contractId);
     Task<ContractRecord?> GetContractByIdAsync(Guid contractId);
+    Task<OpenTimestampsProofReader.OpenTimestampsProofExtractionResult> ExtractProofDataAsync(IFormFile anchoredOtsFile, IFormFile? originalFile);
 }

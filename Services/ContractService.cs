@@ -8,12 +8,18 @@ public class ContractService : IContractService
     private readonly IContractRepository _repository;
     private readonly HashingService _hashingService;
     private readonly OpenTimestampsService _otsService;
+    private readonly OpenTimestampsProofReader _proofReader;
 
-    public ContractService(IContractRepository repository, HashingService hashingService, OpenTimestampsService otsService)
+    public ContractService(
+        IContractRepository repository,
+        HashingService hashingService,
+        OpenTimestampsService otsService,
+        OpenTimestampsProofReader proofReader)
     {
         _repository = repository;
         _hashingService = hashingService;
         _otsService = otsService;
+        _proofReader = proofReader;
     }
 
     public async Task<IEnumerable<ContractRecord>> GetAllContractsAsync()
@@ -71,5 +77,23 @@ public class ContractService : IContractService
     public async Task<ContractRecord?> GetContractByIdAsync(Guid contractId)
     {
         return await _repository.GetByIdAsync(contractId);
+    }
+
+    public async Task<OpenTimestampsProofReader.OpenTimestampsProofExtractionResult> ExtractProofDataAsync(IFormFile anchoredOtsFile, IFormFile? originalFile)
+    {
+        await using var anchoredOtsStream = anchoredOtsFile.OpenReadStream();
+        using var anchoredOtsMemory = new MemoryStream();
+        await anchoredOtsStream.CopyToAsync(anchoredOtsMemory);
+
+        byte[]? originalFileBytes = null;
+        if (originalFile is not null)
+        {
+            await using var originalFileStream = originalFile.OpenReadStream();
+            using var originalFileMemory = new MemoryStream();
+            await originalFileStream.CopyToAsync(originalFileMemory);
+            originalFileBytes = originalFileMemory.ToArray();
+        }
+
+        return _proofReader.Extract(anchoredOtsMemory.ToArray(), originalFileBytes);
     }
 }

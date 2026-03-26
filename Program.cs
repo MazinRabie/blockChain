@@ -41,6 +41,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<IContractRepository, ContractRepository>();
 builder.Services.AddScoped<IContractService, ContractService>();
 builder.Services.AddScoped<HashingService>();
+builder.Services.AddScoped<OpenTimestampsProofReader>();
 builder.Services.AddHttpClient<OpenTimestampsService>();
 builder.Services.AddHostedService<OtsUpgradeBackgroundService>();
 
